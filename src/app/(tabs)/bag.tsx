@@ -6,7 +6,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
-import { supabase } from '../../utils/supabase';
+import { supabase } from '../../lib/supabase';
 
 const MAX_CLUBS = 14;
 

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Alert, StyleSheet, View, Text, TextInput, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { supabase } from '../utils/supabase'; // Adjust path if needed
+import { supabase } from '../lib/supabase';
 import { useRouter } from 'expo-router';
 
 export default function AuthScreen() {

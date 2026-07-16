@@ -16,6 +16,16 @@ This is an [Expo](https://expo.dev) project created with [`create-expo-app`](htt
    npx expo start
    ```
 
+## Environment variables
+
+Copy `.env.example` to `.env` and fill in real values for local development:
+
+- `EXPO_PUBLIC_SUPABASE_URL` — the Supabase project URL.
+- `EXPO_PUBLIC_SUPABASE_ANON_KEY` — the Supabase anon/public API key.
+- `EXPO_PUBLIC_WORKER_URL` — the base URL of the hosted swing-analysis worker. When unset, the app preserves uploaded videos and pending swing records and shows a user-safe "analysis unavailable" message instead of failing.
+
+Do not commit a real `.env` file. Preview and production values must be supplied through EAS environment configuration, not hardcoded in source.
+
 In the output, you'll find options to open the app in a
 
 - [development build](https://docs.expo.dev/develop/development-builds/introduction/)

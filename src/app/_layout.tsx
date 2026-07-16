@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Slot, useRouter, useSegments } from 'expo-router';
 import { Session } from '@supabase/supabase-js';
-import { supabase } from '../utils/supabase';
-import { View, ActivityIndicator } from 'react-native';
+import { supabase, isSupabaseConfigured } from '../lib/supabase';
+import { View, ActivityIndicator, Text } from 'react-native';
 
 export default function RootLayout() {
   const [isInitialized, setIsInitialized] = useState(false);
@@ -11,6 +11,12 @@ export default function RootLayout() {
   const segments = useSegments();
 
   useEffect(() => {
+    if (!isSupabaseConfigured) {
+      // No auth/storage/db access is attempted when configuration is missing.
+      setIsInitialized(true);
+      return;
+    }
+
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
       setIsInitialized(true);
@@ -24,6 +30,7 @@ export default function RootLayout() {
   }, []);
 
   useEffect(() => {
+    if (!isSupabaseConfigured) return;
     if (!isInitialized) return;
 
     // True only when the user is on the public /auth screen.
@@ -44,6 +51,16 @@ export default function RootLayout() {
     //   session + /(tabs)/*           → tab navigator renders normally
     //   session + /ActiveProcessingScreen → processing screen renders and runs its pipeline
   }, [session, isInitialized, segments]);
+
+  if (!isSupabaseConfigured) {
+    return (
+      <View style={{ flex: 1, backgroundColor: '#020617', justifyContent: 'center', alignItems: 'center', padding: 24 }}>
+        <Text style={{ color: '#f1f5f9', fontSize: 16, textAlign: 'center' }}>
+          The application is temporarily unavailable.
+        </Text>
+      </View>
+    );
+  }
 
   if (!isInitialized) {
     return (

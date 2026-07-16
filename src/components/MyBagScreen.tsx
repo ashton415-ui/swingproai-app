@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Modal, ActivityIndicator, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { supabase } from '../utils/supabase'; 
+import { supabase } from '../lib/supabase';
 
 // GUARANTEED DEVELOPMENT BYPASS ID
 const DEV_DUMMY_ID = '00000000-0000-0000-0000-000000000000';

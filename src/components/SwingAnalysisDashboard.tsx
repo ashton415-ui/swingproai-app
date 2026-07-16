@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet, ActivityIndicator, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { supabase } from '../utils/supabase';
+import { supabase } from '../lib/supabase';
 
 // ── Domain types ──
 type SwingStatus = 'pending' | 'PROCESSING' | 'COMPLETE' | 'ERROR';

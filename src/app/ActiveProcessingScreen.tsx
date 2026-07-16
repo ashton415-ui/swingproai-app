@@ -1,15 +1,24 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { supabase } from '../utils/supabase';
+import { supabase } from '../lib/supabase';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import * as FileSystem from 'expo-file-system/legacy';
-
-const WORKER_URL = 'https://robe-scoreless-blob.ngrok-free.dev';
+import {
+  uploadFileToStorage,
+  UploadAuthError,
+  UploadFailedError,
+} from '../utils/uploader';
+import {
+  callAnalysisWorker,
+  WorkerNotConfiguredError,
+  WorkerRequestError,
+  SwingWorkerPayload,
+  DrillWorkerPayload,
+} from '../utils/workerClient';
 
 export default function ActiveProcessingScreen() {
   const router = useRouter();
-  
+
   // 1. Added drillId to parameters
   const { videoUri, clubId, clubType, recordedSlope, drillId } = useLocalSearchParams();
 
@@ -21,7 +30,7 @@ export default function ActiveProcessingScreen() {
     // 2. Identify if this is a drill or a standard swing
     const isDrill = !!drillId;
 
-    const stages = isDrill 
+    const stages = isDrill
       ? [
           'Securing drill video...',
           'Uploading compressed binary...',
@@ -46,51 +55,52 @@ export default function ActiveProcessingScreen() {
       hasTriggeredUpload.current = true;
 
       try {
-        console.log('[PIPE] Step 1: Resolving user authentication...');
-        const { data: { user } } = await supabase.auth.getUser();
-        if (!user) throw new Error('Authentication required');
+        console.log('[PIPE] Step 1: Resolving authenticated session...');
+        const { data: { session } } = await supabase.auth.getSession();
 
-        const fileName = `${user.id}/${Date.now()}.mp4`;
-        
+        if (!session?.access_token || !session.user) {
+          if (textIntervalRef.current) clearInterval(textIntervalRef.current);
+          setLoadingText('Your session has expired. Please sign in again.');
+          return;
+        }
+
+        const userId = session.user.id;
+        const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+
+        if (!anonKey) {
+          console.error('[PIPE] Missing EXPO_PUBLIC_SUPABASE_ANON_KEY configuration.');
+          if (textIntervalRef.current) clearInterval(textIntervalRef.current);
+          setLoadingText('Upload is temporarily unavailable. Please try again later.');
+          return;
+        }
+
+        const fileName = `${userId}/${Date.now()}.mp4`;
+
         // 3. Dynamically route to the correct Supabase bucket
         const bucketName = isDrill ? 'drill_videos' : 'swing-videos';
 
         console.log(`[PIPE] Step 2 & 3: Streaming native video to ${bucketName} bucket...`);
-        
-        const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
-        const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
-        const uploadUrl = `${supabaseUrl}/storage/v1/object/${bucketName}/${fileName}`;
 
-        const uploadResponse = await FileSystem.uploadAsync(uploadUrl, videoUri as string, {
-          httpMethod: 'POST',
-          headers: {
-            Authorization: `Bearer ${anonKey}`,
-            apikey: anonKey as string,
-            'Content-Type': 'video/mp4',
-            'x-upsert': 'false', 
-          },
+        await uploadFileToStorage({
+          bucket: bucketName,
+          path: fileName,
+          fileUri: videoUri as string,
+          mimeType: 'video/mp4',
+          accessToken: session.access_token,
+          apiKey: anonKey,
         });
-
-        if (uploadResponse.status !== 200) {
-          let errorMessage = 'Unknown upload error';
-          try {
-             const responseData = JSON.parse(uploadResponse.body);
-             errorMessage = responseData.message || errorMessage;
-          } catch (e) {}
-          throw new Error(`Native Upload Failed: ${errorMessage}`);
-        }
 
         console.log('[PIPE] Native stream complete!');
 
-        let swingRecordId = null;
-        let clubEquipment = null;
+        let swingRecordId: string | null = null;
+        let clubEquipment: { make: string; model: string; shaft_flex: string | null; loft: number | null } | null = null;
 
         // 4. Bypass swing record creation if it's a drill
         if (!isDrill) {
           console.log('[PIPE] Step 4: Generating signed playback URL...');
           const { data: signedUrlData, error: signedUrlError } = await supabase.storage
             .from('swing-videos')
-            .createSignedUrl(fileName, 604800); 
+            .createSignedUrl(fileName, 604800);
 
           if (signedUrlError || !signedUrlData) throw signedUrlError ?? new Error('Signed URL generation failed');
           const videoStorageUrl = signedUrlData.signedUrl;
@@ -110,7 +120,7 @@ export default function ActiveProcessingScreen() {
           if (clubEquipment) {
             const baseName = `${clubEquipment.make} ${clubEquipment.model}`.trim();
             const safeType = clubType ? String(clubType).trim() : '';
-            
+
             if (safeType && !baseName.toLowerCase().includes(safeType.toLowerCase())) {
               brandString = `${baseName} ${safeType}`;
             } else {
@@ -122,7 +132,7 @@ export default function ActiveProcessingScreen() {
           const { data: swingRecord, error: insertError } = await supabase
             .from('swings')
             .insert([{
-              user_id: user.id,
+              user_id: userId,
               club: brandString,
               video_url: videoStorageUrl,
               status: 'pending',
@@ -135,17 +145,17 @@ export default function ActiveProcessingScreen() {
         }
 
         console.log('[PIPE] Step 6: Handing off to AI Worker...');
-        
+
         // 6. Format the specific payload based on Drill vs Swing
-        const payload = isDrill 
+        const payload: SwingWorkerPayload | DrillWorkerPayload = isDrill
           ? {
               drillId,
-              userId: user.id,
-              storagePath: fileName
+              userId,
+              storagePath: fileName,
             }
           : {
-              swingId: swingRecordId,
-              storagePath: fileName, 
+              swingId: swingRecordId as string,
+              storagePath: fileName,
               equipmentContext: clubEquipment ? {
                 make: clubEquipment.make,
                 model: clubEquipment.model,
@@ -156,17 +166,19 @@ export default function ActiveProcessingScreen() {
               slope: recordedSlope ? parseFloat(recordedSlope as string) : null,
             };
 
-        const workerResponse = await fetch(`${WORKER_URL}/analyze`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'ngrok-skip-browser-warning': 'true',
-          },
-          body: JSON.stringify(payload),
-        });
-
-        if (!workerResponse.ok) {
-          throw new Error(`Worker Offline: Status ${workerResponse.status}`);
+        try {
+          await callAnalysisWorker(payload);
+        } catch (workerError) {
+          if (workerError instanceof WorkerNotConfiguredError || workerError instanceof WorkerRequestError) {
+            if (textIntervalRef.current) clearInterval(textIntervalRef.current);
+            setLoadingText(
+              isDrill
+                ? 'Verification service is temporarily unavailable. Your video has been saved.'
+                : 'Analysis service is temporarily unavailable. Your swing has been saved.'
+            );
+            return;
+          }
+          throw workerError;
         }
 
         console.log('[PIPE] Step 7: Handoff successful.');
@@ -179,17 +191,15 @@ export default function ActiveProcessingScreen() {
         }, 1500);
 
       } catch (error: any) {
-        console.error('CRITICAL PIPELINE BREAKDOWN:', error);
+        console.error('CRITICAL PIPELINE BREAKDOWN:', error?.message ?? error);
         if (textIntervalRef.current) clearInterval(textIntervalRef.current);
-        
-        if (error.message && error.message.includes('Native Upload Failed')) {
-           setLoadingText('Error pushing video to cloud storage.');
-        } else if (error.message && error.message.includes('Worker Offline')) {
-           setLoadingText('Video Saved! (AI Server is currently offline)');
-        } else if (error.message && error.message.includes('Network request failed')) {
-           setLoadingText('AI Server Unreachable. Check Ngrok URL.');
+
+        if (error instanceof UploadAuthError) {
+          setLoadingText('Your session has expired. Please sign in again.');
+        } else if (error instanceof UploadFailedError) {
+          setLoadingText('Error pushing video to cloud storage.');
         } else {
-           setLoadingText('Upload failed. Please try again.');
+          setLoadingText('Upload failed. Please try again.');
         }
       }
     };
