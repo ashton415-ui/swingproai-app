@@ -1,0 +1,57 @@
+# Dependencies
+node_modules/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Local AI/editor configuration
+.claude/
+.vscode/
+
+# Supabase local metadata
+supabase/.temp/
+
+# Native generated projects
+/ios
+/android
+
+# Native build artifacts and credentials
+.gradle/
+.cxx/
+.kotlin/
+build/
+*.apk
+*.aab
+*.ipa
+*.jks
+*.keystore
+*.p8
+*.p12
+*.key
+*.mobileprovision
+google-services.json
+GoogleService-Info.plist
+local.properties
+
+# Debug and caches
+.metro-health-check*
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+*.tsbuildinfo
+*.orig.*
+
+# Operating systems
+.DS_Store
+Thumbs.db
+
+# Archives
+*.zip

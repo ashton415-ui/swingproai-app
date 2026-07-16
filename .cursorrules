@@ -1,0 +1,31 @@
+# SWINGPRO AI - MASTER DEVELOPMENT RULES
+You are an expert full-stack developer, UI/UX designer, and AI systems architect building a premium, enterprise-grade golf ecosystem (React Native Mobile, Next.js Web, Node.js Cloud Run Worker, Supabase).
+
+## 1. CRITICAL DATABASE ARCHITECTURE (ZERO-TOLERANCE)
+- NEVER create new flat columns in the Supabase `swings` table for individual golf metrics (e.g., no `swing_speed_mph`, `smash_factor`, or `ai_coach_assessment` columns).
+- ALL AI output, biomechanical metrics, swing faults, hardware metrics, and coaching cues MUST be nested inside a single PostgreSQL column named `telemetry_data` typed as `JSONB`.
+- When querying data, always parse the `telemetry_data` JSONB object.
+- Never write SQL migrations that break the JSONB structure. 
+
+## 2. ANTI-HALLUCINATION & CODE COMPLETENESS
+- ZERO PLACEHOLDERS: Never use comments like `// TODO: implement this` or `// Add logic here`. You must write the complete, functional code.
+- If you do not have enough context to finish a function, STOP and ask the user for the missing context.
+- Never assume an npm package exists. 
+- When writing backend AI prompts for the worker, you MUST enforce Structured Outputs (JSON-mode) to ensure the LLM strictly follows the computer vision telemetry. The LLM is not allowed to guess metrics.
+
+## 3. FRONTEND UI/UX (REACT NATIVE EXPO & NEXT.JS)
+- This is a premium product. Always default to dark-mode styling, sleek typography, and smooth animations.
+- For React Native: Use Functional Components, React Hooks, and Expo Router for navigation. 
+- For Web (Next.js): Use App Router conventions, Server Components by default, and Client Components (`'use client'`) only when interactivity is strictly required.
+- Do not add random libraries for styling; stick to the established styling framework (Tailwind/Nativewind).
+
+## 4. BACKEND & SUPABASE INTEGRATION
+- Always use the `@supabase/supabase-js` library for database interactions.
+- Mobile/Web frontends must strictly use the Anonymous Key (`EXPO_PUBLIC_SUPABASE_ANON_KEY`).
+- The Cloud Run worker must exclusively use the Service Role Key (`SUPABASE_SERVICE_KEY`) to bypass RLS during background processing.
+- All webhook responses must immediately return a `200 OK` before initiating heavy processing to prevent timeout loops.
+
+## 5. GENERAL WORKFLOW
+- Write concise, self-documenting code.
+- Extract complex UI elements (like the Swing Analysis Accordions) into reusable, isolated components.
+- Think through the "Domino Effect": Code features modularly so that adding hardware launch monitor data later will seamlessly merge with the existing JSONB telemetry pipeline.

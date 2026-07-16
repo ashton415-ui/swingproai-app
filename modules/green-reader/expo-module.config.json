@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android", "web"],
+  "apple": {
+    "modules": ["GreenReaderModule"]
+  },
+  "android": {
+    "modules": ["expo.modules.greenreader.GreenReaderModule"]
+  }
+}
