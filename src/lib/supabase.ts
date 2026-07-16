@@ -16,21 +16,43 @@ const ExpoSecureStoreAdapter = {
   },
 };
 
-const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL || 'YOUR_SUPABASE_URL';
-const supabaseKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || 'YOUR_SUPABASE_ANON_KEY';
+const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
+const supabaseKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
 
-export const supabase = createClient(supabaseUrl, supabaseKey, {
-  auth: {
-    ...(Platform.OS !== 'web' ? { storage: ExpoSecureStoreAdapter } : {}),
-    autoRefreshToken: true,
-    persistSession: true,
-    detectSessionInUrl: false,
-  },
-});
+export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseKey);
+
+export class SupabaseConfigError extends Error {
+  constructor(message = 'Supabase environment configuration is missing.') {
+    super(message);
+    this.name = 'SupabaseConfigError';
+  }
+}
+
+// Inert placeholder — not a real Supabase project. Used only so the client can be
+// constructed without crashing the module on import when configuration is missing.
+// Callers must check `isSupabaseConfigured` before performing any auth/storage/db
+// call; the app's root layout gates all navigation on that flag so this client is
+// never expected to be reached while unconfigured.
+const INERT_URL = 'https://not-configured.invalid';
+const INERT_KEY = 'not-configured';
+
+export const supabase = createClient(
+  isSupabaseConfigured ? (supabaseUrl as string) : INERT_URL,
+  isSupabaseConfigured ? (supabaseKey as string) : INERT_KEY,
+  {
+    auth: {
+      ...(Platform.OS !== 'web' ? { storage: ExpoSecureStoreAdapter } : {}),
+      autoRefreshToken: true,
+      persistSession: true,
+      detectSessionInUrl: false,
+    },
+  }
+);
 
 // Tells Supabase to refresh the secure token whenever the app is brought to the foreground
 if (Platform.OS !== 'web') {
   AppState.addEventListener('change', (state) => {
+    if (!isSupabaseConfigured) return;
     if (state === 'active') {
       supabase.auth.startAutoRefresh();
     } else {

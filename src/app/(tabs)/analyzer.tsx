@@ -6,7 +6,7 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { Accelerometer } from 'expo-sensors';
 import * as ImagePicker from 'expo-image-picker';
 import { Video as VideoCompressor } from 'react-native-compressor';
-import { supabase } from '../../utils/supabase';
+import { supabase } from '../../lib/supabase';
 
 const { width, height } = Dimensions.get('window');
 

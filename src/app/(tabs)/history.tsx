@@ -5,7 +5,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
-import { supabase } from '../../utils/supabase';
+import { supabase } from '../../lib/supabase';
 
 interface SwingHistoryRow {
   id: string;
